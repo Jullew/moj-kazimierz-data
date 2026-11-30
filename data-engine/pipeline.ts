@@ -7,6 +7,7 @@ import { fetchOsmSource } from './sources/osm.js';
 import { enrichOsmPlaces } from './sources/places-enrichment.js';
 import { fetchPokEvents } from './sources/pok.js';
 import { fetchPokSystemEvents } from './sources/pok-system.js';
+import { fetchBibliotekaPokEvents } from './sources/biblioteka-pok.js';
 import {
   eventSchema,
   localAlertSchema,
@@ -52,9 +53,10 @@ async function run() {
   const wantPlaces = selected === 'all' || selected === 'osm';
   const wantPok = selected === 'all' || selected === 'pok';
   const wantPokSystem = selected === 'all' || selected === 'pok-system';
+  const wantBibliotekaPok = selected === 'all' || selected === 'biblioteka-pok';
   const wantAlerts = selected === 'all' || selected === 'alerts';
   const wantPlaceNews = selected === 'all' || selected === 'place-news';
-  if (!wantPlaces && !wantPok && !wantPokSystem && !wantAlerts && !wantPlaceNews && selected !== 'manual')
+  if (!wantPlaces && !wantPok && !wantPokSystem && !wantBibliotekaPok && !wantAlerts && !wantPlaceNews && selected !== 'manual')
     throw new Error(`Unknown source: ${selected}`);
   try {
     if (wantPlaces) {
@@ -90,6 +92,16 @@ async function run() {
         errors.push(`System POK: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
+    if (wantBibliotekaPok) {
+      try {
+        const fromBiblioteka = await fetchBibliotekaPokEvents();
+        events.push(...fromBiblioteka);
+        fetched += fromBiblioteka.length;
+      } catch (error) {
+        if (selected !== 'all') throw error;
+        errors.push(`Biblioteka POK: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
     if (wantAlerts) {
       for (const [name, provider, host, importer] of [['ZTM', 'Zarząd Transportu Metropolitalnego', 'rj.transportgzm.pl', fetchZtmAlerts], ['Wodociągi', 'Sosnowieckie Wodociągi', 'rpwik.sosnowiec.pl', fetchWaterAlerts], ['Urząd Miasta Sosnowiec', 'Urząd Miasta Sosnowiec', 'sosnowiec.pl', fetchSosnowiecAlerts], ['IMGW', 'IMGW-PIB', 'danepubliczne.imgw.pl', fetchImgwAlerts]] as const) {
         try {
@@ -107,7 +119,7 @@ async function run() {
         throw new Error(`All alert providers failed: ${errors.join('; ')}`);
       }
     }
-  if (!places.length && !events.length && !alerts.length && selected !== 'alerts' && selected !== 'place-news') {
+  if (!places.length && !events.length && !alerts.length && selected !== 'alerts' && selected !== 'place-news' && selected !== 'biblioteka-pok') {
       throw new Error(
         'No source returned publishable records; refusing to publish an empty catalog.',
       );

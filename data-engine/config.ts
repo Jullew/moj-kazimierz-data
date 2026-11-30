@@ -68,6 +68,16 @@ export const SOURCES: DataSource[] = [
       'One bounded daily request to the public server-rendered offer page. Imports only dated one-off events explicitly listed for POK Kazimierz; recurring activities and other branches are skipped. Extracts descriptions, price, and the published registration URL; image bytes are not copied. Reuse terms remain unverified.',
   },
   {
+    id: 'biblioteka-pok',
+    name: 'Aktualności filii — Biblioteka Sosnowiec',
+    url: 'https://www.biblioteka.sosnowiec.pl/aktualnosci/filie-biblioteczne',
+    license: 'Factual event metadata; reuse terms unverified',
+    access: 'html',
+    enabled: true,
+    notes:
+      'Reads the public branch news index and its bounded set of article pages. Imports only upcoming posts that explicitly identify POK at ul. Główna 19 and provide a date and time. Keeps source links and image URLs; image bytes are not copied. Reuse terms remain unverified.',
+  },
+  {
     id: 'mosir-events',
     name: 'MOSiR Sosnowiec calendar',
     url: 'https://www.mosir.sosnowiec.pl/eventy.html',
