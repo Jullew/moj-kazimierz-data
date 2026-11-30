@@ -98,6 +98,9 @@ export const SOURCES: DataSource[] = [
   },
 ];
 
+/** IDs confirmed by user reports to represent permanently closed places. */
+export const EXCLUDED_PLACE_IDS = new Set(['osm-node-1557352301']);
+
 export const USER_AGENT = 'MojKazimierzDataEngine/0.1 (automated neighborhood catalog import)';
 export const REQUEST_TIMEOUT_MS = 15_000;
 export const MAX_RESPONSE_BYTES = 8_000_000;

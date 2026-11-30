@@ -1,0 +1,84 @@
+[
+  {
+    "id": "overture-471855e8-b50d-43e1-ba56-401d7c8cae06",
+    "name": "JUBILER Damian Osman Sosnowiec",
+    "category": "groceries",
+    "address": "Główna 26b, 41-215 Sosnowiec",
+    "coordinates": {
+      "latitude": 50.29317092895508,
+      "longitude": 19.23869514465332
+    },
+    "source": {
+      "name": "Overture Maps Places",
+      "url": "https://docs.overturemaps.org/guides/places/",
+      "license": "Overture Places source-specific terms; providers: meta. See Overture attribution and licensing.",
+      "attribution": "Overture Maps Foundation; source providers: meta",
+      "retrievedAt": "2026-11-18T07:22:43Z"
+    },
+    "sourceIds": [
+      "overture:471855e8-b50d-43e1-ba56-401d7c8cae06",
+      "overture-provider:meta:457643097770549"
+    ],
+    "updatedAt": "2026-11-18T07:22:43Z",
+    "lastVerified": "2026-11-30",
+    "confidence": 0.9836366772651672,
+    "geometry": {
+      "type": "Point",
+      "coordinates": [
+        19.23869514465332,
+        50.29317092895508
+      ]
+    },
+    "detailsSources": [
+      {
+        "name": "Overture Maps Places — source providers: meta",
+        "url": "https://docs.overturemaps.org/attribution/",
+        "license": "Overture Places source-specific terms; providers: meta. See Overture attribution and licensing.",
+        "retrievedAt": "2026-11-17T17:13:08Z"
+      }
+    ],
+    "phone": "+48510226627",
+    "email": "kontakt@jubilerosman.pl",
+    "website": "http://www.jubilerosman.pl/",
+    "openingHours": {
+      "monday": [
+        {
+          "open": "10:00",
+          "close": "17:00"
+        }
+      ],
+      "tuesday": [
+        {
+          "open": "10:00",
+          "close": "17:00"
+        }
+      ],
+      "wednesday": [
+        {
+          "open": "10:00",
+          "close": "17:00"
+        }
+      ],
+      "thursday": [
+        {
+          "open": "10:00",
+          "close": "17:00"
+        }
+      ],
+      "friday": [
+        {
+          "open": "10:00",
+          "close": "17:00"
+        }
+      ],
+      "saturday": [
+        {
+          "open": "09:00",
+          "close": "13:00"
+        }
+      ],
+      "sunday": null
+    },
+    "openingHoursNote": "Godziny przekazane w zgłoszeniu użytkownika."
+  }
+]

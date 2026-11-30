@@ -94,6 +94,7 @@ export const versionSchema = z.object({
   alerts: z.string().optional(),
   placeUpdates: z.string().optional(),
   placeNewsSources: z.string().optional(),
+  removedPlaceIds: z.array(z.string()).optional(),
 });
 
 export const localAlertSchema = z.object({

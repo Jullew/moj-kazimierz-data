@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SOURCES } from './config.js';
+import { EXCLUDED_PLACE_IDS, SOURCES } from './config.js';
 import { fetchOsmSource } from './sources/osm.js';
 import { enrichOsmPlaces } from './sources/places-enrichment.js';
 import { fetchPokEvents } from './sources/pok.js';
@@ -23,12 +23,14 @@ import { fetchWaterAlerts } from './sources/alerts/water.js';
 import { fetchSosnowiecAlerts } from './sources/alerts/sosnowiec.js';
 import { fetchImgwAlerts } from './sources/alerts/imgw.js';
 import { mergeAlerts } from './pipeline/alerts/lifecycle.js';
+import communityPlacesRaw from './community-places.json' with { type: 'json' };
 import { collectPlaceNews, placeNewsPublicationSchema, type PlaceNewsPublication } from './place-news.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputDir = path.join(root, 'data-engine', 'output');
 const args = process.argv.slice(2);
 const selected = args.find((arg) => arg.startsWith('--source='))?.split('=')[1] ?? 'all';
+const communityPlaces = placeSchema.array().parse(communityPlacesRaw);
 
 function hash(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -257,7 +259,8 @@ async function publish(input: {
   const mergedPlaces = mergePlaces([
     ...(previousPlaces.success ? previousPlaces.data : []),
     ...input.places,
-  ]);
+    ...communityPlaces,
+  ]).filter((place) => !EXCLUDED_PLACE_IDS.has(place.id));
   const publishableEvents = input.events.filter(isPublishableEvent);
   const uniquePublishableEvents = mergeEvents(publishableEvents);
   const candidateDuplicates = publishableEvents.length - uniquePublishableEvents.length;
@@ -353,6 +356,7 @@ async function publish(input: {
     alerts: `versions/${version}/alerts.json`,
     placeUpdates: `versions/${version}/place-updates.json`,
     placeNewsSources: `versions/${version}/place-news-sources.json`,
+    removedPlaceIds: [...EXCLUDED_PLACE_IDS],
   });
   const counts = {
     accepted: importedPlaces.length + uniquePublishableEvents.length + input.alerts.length,
