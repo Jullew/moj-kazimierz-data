@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+﻿import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,11 @@ import { collectPlaceNews, placeNewsPublicationSchema, type PlaceNewsPublication
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputDir = path.join(root, 'data-engine', 'output');
+/** Places confirmed by user reports to have permanently closed. */
+const EXCLUDED_PLACE_IDS = new Set([
+  'osm-node-1557352301',
+  'overture-95ae3aba-2903-47a3-bd53-7a1c8225643e', // Say Cheese
+]);
 const args = process.argv.slice(2);
 const selected = args.find((arg) => arg.startsWith('--source='))?.split('=')[1] ?? 'all';
 const communityPlaces = placeSchema.array().parse(communityPlacesRaw);
@@ -105,7 +110,7 @@ async function run() {
       }
     }
     if (wantAlerts) {
-      for (const [name, provider, host, importer] of [['ZTM', 'Zarząd Transportu Metropolitalnego', 'rj.transportgzm.pl', fetchZtmAlerts], ['Wodociągi', 'Sosnowieckie Wodociągi', 'rpwik.sosnowiec.pl', fetchWaterAlerts], ['Urząd Miasta Sosnowiec', 'Urząd Miasta Sosnowiec', 'sosnowiec.pl', fetchSosnowiecAlerts], ['IMGW', 'IMGW-PIB', 'danepubliczne.imgw.pl', fetchImgwAlerts]] as const) {
+      for (const [name, provider, host, importer] of [['ZTM', 'ZarzÄ…d Transportu Metropolitalnego', 'rj.transportgzm.pl', fetchZtmAlerts], ['WodociÄ…gi', 'Sosnowieckie WodociÄ…gi', 'rpwik.sosnowiec.pl', fetchWaterAlerts], ['UrzÄ…d Miasta Sosnowiec', 'UrzÄ…d Miasta Sosnowiec', 'sosnowiec.pl', fetchSosnowiecAlerts], ['IMGW', 'IMGW-PIB', 'danepubliczne.imgw.pl', fetchImgwAlerts]] as const) {
         try {
           const records = await importer();
           alerts.push(...records);
@@ -259,7 +264,10 @@ async function publish(input: {
   const mergedPlaces = mergePlaces([
     ...(previousPlaces.success ? previousPlaces.data : []),
     ...input.places,
+<<<<<<< HEAD
     ...communityPlaces,
+=======
+>>>>>>> a7d6cba (Exclude permanently closed Say Cheese)
   ]).filter((place) => !EXCLUDED_PLACE_IDS.has(place.id));
   const publishableEvents = input.events.filter(isPublishableEvent);
   const uniquePublishableEvents = mergeEvents(publishableEvents);
