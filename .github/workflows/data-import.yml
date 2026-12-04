@@ -1,6 +1,11 @@
 name: Import and publish catalog
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'data-engine/sources/pok.ts'
+      - 'data-engine/sources/pok.test.ts'
   schedule:
     # GitHub cron is UTC-only; these cover 04:00 Europe/Warsaw in CET and CEST.
     - cron: '0 2,3 * * *'
@@ -41,21 +46,23 @@ jobs:
         run: |
           if [ "$(TZ=Europe/Warsaw date +%H)" = "04" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - name: Set public catalog URL
-        if: github.event_name == 'workflow_dispatch' || steps.schedule.outputs.run == 'true'
+        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
         run: echo "DATA_PUBLIC_URL=https://${GITHUB_REPOSITORY_OWNER}.github.io/moj-kazimierz-data" >> "$GITHUB_ENV"
+      - name: Test POK parser
+        run: node --import tsx --test data-engine/sources/pok.test.ts
       - name: Import source data
-        if: github.event_name == 'workflow_dispatch' || steps.schedule.outputs.run == 'true'
+        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
         env:
           OVERPASS_API_KEY: ${{ secrets.OVERPASS_API_KEY }}
-        run: pnpm data:import -- --source=${{ inputs.source || 'all' }}
+        run: pnpm data:import -- --source=${{ inputs.source || (github.event_name == 'push' && 'pok') || 'all' }}
       - name: Prepare public files
-        if: github.event_name == 'workflow_dispatch' || steps.schedule.outputs.run == 'true'
+        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
         run: pnpm prepare:pages
       - uses: actions/configure-pages@v5
-        if: github.event_name == 'workflow_dispatch' || steps.schedule.outputs.run == 'true'
+        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'workflow_dispatch' || steps.schedule.outputs.run == 'true'
+        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
         with:
           path: dist
       - uses: actions/deploy-pages@v4
-        if: github.event_name == 'workflow_dispatch' || steps.schedule.outputs.run == 'true'
+        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'

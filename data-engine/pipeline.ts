@@ -1,8 +1,8 @@
-﻿import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EXCLUDED_PLACE_IDS, SOURCES } from './config.js';
+import { EXCLUDED_PLACE_IDS as CONFIG_EXCLUDED_PLACE_IDS, SOURCES } from './config.js';
 import { fetchOsmSource } from './sources/osm.js';
 import { enrichOsmPlaces } from './sources/places-enrichment.js';
 import { fetchPokEvents } from './sources/pok.js';
@@ -30,7 +30,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputDir = path.join(root, 'data-engine', 'output');
 /** Places confirmed by user reports to have permanently closed. */
 const EXCLUDED_PLACE_IDS = new Set([
-  'osm-node-1557352301',
+  ...CONFIG_EXCLUDED_PLACE_IDS,
   'overture-95ae3aba-2903-47a3-bd53-7a1c8225643e', // Say Cheese
 ]);
 const args = process.argv.slice(2);
@@ -110,7 +110,7 @@ async function run() {
       }
     }
     if (wantAlerts) {
-      for (const [name, provider, host, importer] of [['ZTM', 'ZarzÄ…d Transportu Metropolitalnego', 'rj.transportgzm.pl', fetchZtmAlerts], ['WodociÄ…gi', 'Sosnowieckie WodociÄ…gi', 'rpwik.sosnowiec.pl', fetchWaterAlerts], ['UrzÄ…d Miasta Sosnowiec', 'UrzÄ…d Miasta Sosnowiec', 'sosnowiec.pl', fetchSosnowiecAlerts], ['IMGW', 'IMGW-PIB', 'danepubliczne.imgw.pl', fetchImgwAlerts]] as const) {
+      for (const [name, provider, host, importer] of [['ZTM', 'Zarząd Transportu Metropolitalnego', 'rj.transportgzm.pl', fetchZtmAlerts], ['Wodociągi', 'Sosnowieckie Wodociągi', 'rpwik.sosnowiec.pl', fetchWaterAlerts], ['Urząd Miasta Sosnowiec', 'Urząd Miasta Sosnowiec', 'sosnowiec.pl', fetchSosnowiecAlerts], ['IMGW', 'IMGW-PIB', 'danepubliczne.imgw.pl', fetchImgwAlerts]] as const) {
         try {
           const records = await importer();
           alerts.push(...records);
@@ -264,21 +264,30 @@ async function publish(input: {
   const mergedPlaces = mergePlaces([
     ...(previousPlaces.success ? previousPlaces.data : []),
     ...input.places,
-<<<<<<< HEAD
     ...communityPlaces,
-=======
->>>>>>> a7d6cba (Exclude permanently closed Say Cheese)
   ]).filter((place) => !EXCLUDED_PLACE_IDS.has(place.id));
   const publishableEvents = input.events.filter(isPublishableEvent);
   const uniquePublishableEvents = mergeEvents(publishableEvents);
   const candidateDuplicates = publishableEvents.length - uniquePublishableEvents.length;
-  const previousEventCount = previousEvents.success ? previousEvents.data.length : 0;
+  const previousEventRows = previousEvents.success ? previousEvents.data : [];
+  // The November 2026 workshop was carried over as November 2027 by the
+  // previous year-inference rule. POK's dated reservation listing confirms 2026.
+  const correctedPreviousEvents = previousEventRows.map((event) =>
+    event.id === 'pok-ptasia-pacynka' &&
+    event.startsAt === '2027-11-18T16:00:00+01:00' &&
+    event.sourceUrls?.includes('https://system.pok.sosnowiec.pl/rezerwacje/terms?offer=183')
+      ? { ...event, startsAt: '2026-11-18T16:00:00+01:00', endsAt: '2026-11-18T17:30:00+01:00', updatedAt: input.startedAt }
+      : event,
+  );
+  const previousEventCount = previousEventRows.length;
   const mergedEvents = mergeEvents([
-    ...(previousEvents.success ? previousEvents.data : []),
+    ...correctedPreviousEvents,
     ...uniquePublishableEvents,
   ]);
   const retainedAlerts = (previousAlerts.success ? previousAlerts.data : []).filter((alert) => !input.refreshedAlertProviders.some((token) => alert.source.provider === token || new URL(alert.source.url).hostname === token || new URL(alert.source.url).hostname.endsWith(`.${token}`)));
-  const mergedAlerts = mergeAlerts([...retainedAlerts, ...input.alerts], new Date(input.startedAt));
+  const mergedAlerts = input.selected === 'pok' && previousAlerts.success
+    ? previousAlerts.data
+    : mergeAlerts([...retainedAlerts, ...input.alerts], new Date(input.startedAt));
   const eventDeduplicated = Math.max(
     candidateDuplicates,
     publishableEvents.length - Math.max(0, mergedEvents.length - previousEventCount),
@@ -315,7 +324,7 @@ async function publish(input: {
   ];
   const diff = {
     places: diffRecords(previousPlaces.success ? previousPlaces.data : [], input.places),
-    events: diffRecords(previousEvents.success ? previousEvents.data : [], input.events),
+    events: diffRecords(previousEventRows, mergedEvents),
     alerts: diffRecords(previousAlerts.success ? previousAlerts.data : [], mergedAlerts),
   };
   // Publication receives only schema-valid records; every file is fully staged before the manifest pointer changes.
@@ -323,7 +332,9 @@ async function publish(input: {
   const validEvents = eventSchema.array().parse(mergedEvents);
   const validAlerts = localAlertSchema.array().parse(mergedAlerts);
   const stamp = new Date().toISOString();
-  const { publication: placeNews, report: placeNewsReport } = await collectPlaceNews(
+  const { publication: placeNews, report: placeNewsReport } = input.selected === 'pok'
+    ? { publication: previousNews, report: [] }
+    : await collectPlaceNews(
     previousNews,
     new Set([
       ...validPlaces.map((place) => place.id),
