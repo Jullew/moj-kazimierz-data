@@ -254,8 +254,9 @@ async function fetchSource(source: (typeof placeNewsSources)[number], now: strin
     return rows;
   }
   const $ = cheerio.load(xml, { xmlMode: true });
+  if ($('rss > channel').length !== 1) throw new Error('Expected an RSS channel');
   const expectedHost = new URL(source.url).hostname.replace(/^www\./, '');
-  const rows = $('item').toArray().slice(0, maxRecordsPerSource).flatMap((item) => {
+  const rows = $('rss > channel > item').toArray().slice(0, maxRecordsPerSource).flatMap((item) => {
     const node = $(item);
     const title = htmlText(node.children('title').first().text());
     if (!title || isPlaceholderTitle(title)) return [];
@@ -308,7 +309,7 @@ export async function collectPlaceNews(previous: PlaceNewsPublication, placeIds:
     const prior = previous.sources.find((item) => item.id === source.id);
     const retained = previous.updates.filter((item) => item.sourceId === source.id && !isPlaceholderTitle(item.title));
     if (!placeIds.has(source.placeId)) {
-      sourceStates.push({ id: source.id, name: source.name, placeId: source.placeId, url: source.url, status: 'unknown', lastSuccessfulSyncAt: null });
+      sourceStates.push({ id: source.id, name: source.name, placeId: source.placeId, url: source.url, status: 'unknown', lastSuccessfulSyncAt: prior?.lastSuccessfulSyncAt ?? null });
       updates.push(...retained);
       report.push({ id: source.id, status: 'unknown', count: retained.length, error: null });
       continue;

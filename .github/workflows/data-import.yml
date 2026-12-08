@@ -6,9 +6,13 @@ on:
     paths:
       - 'data-engine/sources/pok.ts'
       - 'data-engine/sources/pok.test.ts'
+      - 'data-engine/place-news.ts'
+      - 'data-engine/place-news.test.ts'
   schedule:
-    # GitHub cron is UTC-only; these cover 04:00 Europe/Warsaw in CET and CEST.
-    - cron: '0 2,3 * * *'
+    # Match the triggering cron, never the runner wall clock: delayed jobs still publish.
+    - cron: '17 4 * * *'
+      timezone: Europe/Warsaw
+    - cron: '43 */2 * * *'
   workflow_dispatch:
     inputs:
       source:
@@ -30,8 +34,11 @@ permissions:
 jobs:
   import:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -40,29 +47,33 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Select scheduled run in Warsaw time
-        if: github.event_name == 'schedule'
-        id: schedule
-        run: |
-          if [ "$(TZ=Europe/Warsaw date +%H)" = "04" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - name: Set public catalog URL
-        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
         run: echo "DATA_PUBLIC_URL=https://${GITHUB_REPOSITORY_OWNER}.github.io/moj-kazimierz-data" >> "$GITHUB_ENV"
-      - name: Test POK parser
-        run: node --import tsx --test data-engine/sources/pok.test.ts
+      - name: Test POK and place news importers
+        run: node --import tsx --test data-engine/sources/pok.test.ts data-engine/place-news.test.ts
       - name: Import source data
-        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
         env:
           OVERPASS_API_KEY: ${{ secrets.OVERPASS_API_KEY }}
-        run: pnpm data:import -- --source=${{ inputs.source || (github.event_name == 'push' && 'pok') || 'all' }}
+          IMPORT_SOURCE: ${{ inputs.source || (github.event.schedule == '43 */2 * * *' && 'place-news') || 'all' }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # Preserve the narrow POK import on parser-only pushes.
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            if grep -Eq '^data-engine/place-news(\.test)?\.ts$' <<<"$changed"; then
+              IMPORT_SOURCE=place-news
+              if grep -Eq '^data-engine/sources/pok(\.test)?\.ts$' <<<"$changed"; then
+                IMPORT_SOURCE=all
+              fi
+            else
+              IMPORT_SOURCE=pok
+            fi
+          fi
+          pnpm data:import -- --source="$IMPORT_SOURCE"
       - name: Prepare public files
-        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
         run: pnpm prepare:pages
       - uses: actions/configure-pages@v5
-        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
         with:
           path: dist
       - uses: actions/deploy-pages@v4
-        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'

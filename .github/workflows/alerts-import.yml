@@ -3,7 +3,7 @@ name: Import and publish local alerts
 on:
   schedule:
     # Hourly refresh; GitHub Actions scheduling is best-effort, not real-time.
-    - cron: '0 * * * *'
+    - cron: '11 * * * *'
   workflow_dispatch:
   push:
     branches: [main]

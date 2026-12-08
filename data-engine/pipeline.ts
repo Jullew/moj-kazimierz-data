@@ -62,8 +62,7 @@ async function run() {
   const wantPokSystem = selected === 'all' || selected === 'pok-system';
   const wantBibliotekaPok = selected === 'all' || selected === 'biblioteka-pok';
   const wantAlerts = selected === 'all' || selected === 'alerts';
-  const wantPlaceNews = selected === 'all' || selected === 'place-news';
-  if (!wantPlaces && !wantPok && !wantPokSystem && !wantBibliotekaPok && !wantAlerts && !wantPlaceNews && selected !== 'manual')
+  if (!wantPlaces && !wantPok && !wantPokSystem && !wantBibliotekaPok && !wantAlerts && selected !== 'place-news' && selected !== 'manual')
     throw new Error(`Unknown source: ${selected}`);
   try {
     if (wantPlaces) {
@@ -228,7 +227,7 @@ async function publish(input: {
         await writeFile(path.join(previousVersionDir, 'place-updates.json'), JSON.stringify(remoteUpdates));
         await writeFile(path.join(previousVersionDir, 'place-news-sources.json'), JSON.stringify(remoteNewsSources));
       }
-    } else if (input.selected !== 'all' && manifestResponse.status !== 404) {
+    } else if (input.selected === 'place-news' || (input.selected !== 'all' && manifestResponse.status !== 404)) {
       throw new Error(
         'Could not load the last published catalog; partial import aborted to protect the other source.',
       );
@@ -323,16 +322,18 @@ async function publish(input: {
       })),
   ];
   const diff = {
-    places: diffRecords(previousPlaces.success ? previousPlaces.data : [], input.places),
-    events: diffRecords(previousEventRows, mergedEvents),
-    alerts: diffRecords(previousAlerts.success ? previousAlerts.data : [], mergedAlerts),
+    places: diffRecords(previousPlaces.success ? previousPlaces.data : [], input.selected === 'place-news' && previousPlaces.success ? previousPlaces.data : input.places),
+    events: diffRecords(previousEventRows, input.selected === 'place-news' ? previousEventRows : mergedEvents),
+    alerts: diffRecords(previousAlerts.success ? previousAlerts.data : [], input.selected === 'place-news' && previousAlerts.success ? previousAlerts.data : mergedAlerts),
   };
   // Publication receives only schema-valid records; every file is fully staged before the manifest pointer changes.
-  const validPlaces = placeSchema.array().parse(mergedPlaces);
-  const validEvents = eventSchema.array().parse(mergedEvents);
-  const validAlerts = localAlertSchema.array().parse(mergedAlerts);
+  const newsOnly = input.selected === 'place-news';
+  const validPlaces = placeSchema.array().parse(newsOnly && previousPlaces.success ? previousPlaces.data : mergedPlaces);
+  const validEvents = eventSchema.array().parse(newsOnly && previousEvents.success ? previousEvents.data : mergedEvents);
+  const validAlerts = localAlertSchema.array().parse(newsOnly && previousAlerts.success ? previousAlerts.data : mergedAlerts);
   const stamp = new Date().toISOString();
-  const { publication: placeNews, report: placeNewsReport } = input.selected === 'pok'
+  const refreshPlaceNews = input.selected === 'all' || input.selected === 'place-news';
+  const { publication: placeNews, report: placeNewsReport } = !refreshPlaceNews
     ? { publication: previousNews, report: [] }
     : await collectPlaceNews(
     previousNews,
@@ -351,7 +352,18 @@ async function publish(input: {
     ]),
     stamp,
   );
-  input.errors.push(...placeNewsReport.filter((source) => source.status === 'unavailable').map((source) => `${source.id}: ${source.error}`));
+  if (input.selected === 'place-news' && !placeNewsReport.some((source) => source.status === 'available')) {
+    throw new Error('No place-news source refreshed; keeping the previous publication.');
+  }
+  for (const source of placeNewsReport.filter((item) => item.status !== 'available')) {
+    const message = `Place news ${source.id}: ${source.error ?? 'place missing from catalog'}`;
+    input.errors.push(message);
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      console.warn(`::warning::${message.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
+    } else {
+      console.warn(message);
+    }
+  }
   const version = `${stamp.slice(0, 10).replaceAll('-', '')}-${hash({ places: validPlaces, events: validEvents, alerts: validAlerts, placeNews, sources: SOURCES }).slice(0, 12)}`;
   const versionDir = path.join(outputDir, 'versions', version);
   const stageDir = path.join(outputDir, '.stage', input.runId);
