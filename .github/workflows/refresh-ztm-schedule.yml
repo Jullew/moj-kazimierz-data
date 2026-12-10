@@ -1,0 +1,45 @@
+name: Publish ZTM timetable
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/refresh-ztm-schedule.yml'
+      - 'transit/*.py'
+  workflow_dispatch:
+  schedule:
+    - cron: '29 3,15 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ztm-transit-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test calendar and publication safeguards
+        run: python -m unittest discover -s transit -p 'test_*.py'
+      - name: Fetch and validate official ZTM schedule
+        run: python transit/import_ztm.py
+      - name: Publish only the validated timetable
+        run: |
+          git add -- transit/ztm-schedule.json
+          if git diff --cached --quiet -- transit/ztm-schedule.json; then
+            echo 'Official timetable is unchanged.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore: publish verified ZTM timetable'
+          git push origin HEAD:main
