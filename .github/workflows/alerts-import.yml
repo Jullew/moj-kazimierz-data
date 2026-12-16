@@ -5,6 +5,10 @@ on:
     # Hourly refresh; GitHub Actions scheduling is best-effort, not real-time.
     - cron: '11 * * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Publish ZTM timetable']
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths:
@@ -26,9 +30,14 @@ permissions:
 
 jobs:
   import:
+    # A failed or cancelled timetable import must not trigger a new deploy.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Read the snapshot committed by the import, not its starting SHA.
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10
